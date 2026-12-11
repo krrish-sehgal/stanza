@@ -150,7 +150,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`vision ${path}: ${res.status}`);
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const j = (await res.json()) as { detail?: string; error?: string };
+      detail = j.detail || j.error || "";
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail || `vision ${path}: ${res.status}`);
+  }
   return (await res.json()) as T;
 }
 

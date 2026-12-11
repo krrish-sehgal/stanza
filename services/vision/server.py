@@ -722,11 +722,86 @@ def gemini_remove_prompt(image: Image.Image, prompt: str) -> Image.Image:
     raise HTTPException(status_code=502, detail=f"Gemini returned no image: {detail}")
 
 
+def local_remove_prompt(image: Image.Image, prompt: str) -> Image.Image:
+    """Free, on-device prompt removal: Grounding DINO (text) -> SAM mask -> LaMa."""
+    import tempfile
+
+    from groundingdino.util.inference import load_image as dino_load_image
+    from groundingdino.util.inference import predict as dino_predict
+
+    image = image.convert("RGB")
+    W, H = image.size
+
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
+        image.save(f.name, quality=92)
+        tmp = f.name
+    try:
+        _, transformed = dino_load_image(tmp)
+        caption = prompt.strip()
+        if not caption.endswith("."):
+            caption = f"{caption}."
+        boxes, _logits, _phrases = dino_predict(
+            model=get_dino(),
+            image=transformed,
+            caption=caption,
+            box_threshold=0.2,
+            text_threshold=0.15,
+            device="cpu",
+        )
+    finally:
+        os.unlink(tmp)
+
+    if len(boxes) == 0:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Couldn't find '{prompt}' in the photo — try another word.",
+        )
+
+    predictor = get_sam()
+    predictor.set_image(np.array(image))
+    mask = np.zeros((H, W), dtype=np.uint8)
+    for i in range(len(boxes)):
+        cx, cy, bw, bh = [float(v) for v in boxes[i]]
+        x0 = max(0, int((cx - bw / 2) * W))
+        y0 = max(0, int((cy - bh / 2) * H))
+        x1 = min(W, int((cx + bw / 2) * W))
+        y1 = min(H, int((cy + bh / 2) * H))
+        box = np.array([x0, y0, x1, y1])
+        try:
+            masks, scores, _ = predictor.predict(box=box, multimask_output=True)
+            best = int(np.argmax(scores))
+            m = masks[best].astype(np.uint8)
+        except Exception:
+            m = np.zeros((H, W), dtype=np.uint8)
+            m[y0:y1, x0:x1] = 1
+        mask = np.maximum(mask, m)
+
+    mask = cv2.dilate(mask, np.ones((11, 11), np.uint8))
+    return lama_inpaint(image, mask)
+
+
 @app.post("/remove-prompt")
 def remove_prompt(req: PromptRemoveReq):
     with _lock:
         image = decode_data_url(req.image)
-        out = gemini_remove_prompt(image, req.prompt.strip())
+        prompt = req.prompt.strip()
+        if not prompt:
+            raise HTTPException(status_code=400, detail="prompt is required")
+        # Gemini image editing is paid. Only use it when explicitly opted in;
+        # otherwise stay fully local (no credits spent).
+        use_gemini = os.environ.get("GEMINI_REMOVE", "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        if use_gemini:
+            try:
+                out = gemini_remove_prompt(image, prompt)
+            except Exception:
+                out = local_remove_prompt(image, prompt)
+        else:
+            out = local_remove_prompt(image, prompt)
         return {"jpeg": jpeg_data_url(cv2.cvtColor(np.array(out), cv2.COLOR_RGB2BGR))}
 
 
