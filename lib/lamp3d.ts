@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 export type LampRenderer = {
   renderSprite: (yawDeg: number) => string;
+  setPitch: (pitchRad: number) => void;
   usedModel: boolean;
   dispose: () => void;
 };
@@ -153,6 +154,14 @@ export async function createLampRenderer(
   camera.lookAt(center.x, center.y, center.z);
   camera.updateProjectionMatrix();
 
+  function setPitch(pitchRad: number) {
+    const p = Math.min(0.6, Math.max(0, pitchRad));
+    const y = center.y + dist * Math.tan(p);
+    camera.position.set(center.x, y, center.z + dist);
+    camera.lookAt(center.x, center.y, center.z);
+    camera.updateProjectionMatrix();
+  }
+
   const tmp = document.createElement("canvas");
   tmp.width = RENDER_W;
   tmp.height = RENDER_H;
@@ -199,6 +208,7 @@ export async function createLampRenderer(
 
   return {
     renderSprite,
+    setPitch,
     get usedModel() {
       return usedModel;
     },

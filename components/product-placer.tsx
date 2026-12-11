@@ -81,6 +81,7 @@ export default function ProductPlacer() {
   const [placement, setPlacement] = useState<Placement>({ x: 0.5, y: 0.82 });
   const [width01, setWidth01] = useState(0.16);
   const [nudge, setNudge] = useState(1);
+  const [tiltDeg, setTiltDeg] = useState<number | null>(null);
   const [flip, setFlip] = useState(false);
   const [shadow, setShadow] = useState(true);
   const [hover, setHover] = useState(false);
@@ -109,11 +110,11 @@ export default function ProductPlacer() {
   const heightM = dims.heightCm / 100;
   const rendererReady = readyKey === activeModel.key;
 
-  // Estimate the room photo's camera pitch from its horizon line so the product
-  // is rendered from the same viewpoint (generic across photos).
-  const cameraPitch = useMemo(() => {
+  // Estimate the room photo's camera pitch from its horizon line (degrees).
+  // A manual tilt override can replace it per photo.
+  const autoPitchDeg = useMemo(() => {
     if (!scan || !scan.floor || scan.floor.horizonY <= 0.02 || scan.floor.horizonY >= 0.98) {
-      return 0.15;
+      return 9;
     }
     const W = scan.imageWidth || 1;
     const H = scan.imageHeight || 1;
@@ -121,8 +122,10 @@ export default function ProductPlacer() {
     const horizonPx = scan.floor.horizonY * H;
     const cy = 0.5 * H;
     const raw = Math.atan2(cy - horizonPx, f);
-    return Math.min(0.55, Math.max(0, raw));
+    return Math.min(32, Math.max(0, (raw * 180) / Math.PI));
   }, [scan]);
+  const effectivePitchDeg = tiltDeg ?? autoPitchDeg;
+  const cameraPitch = (effectivePitchDeg * Math.PI) / 180;
 
   useEffect(() => {
     void loadImage(BUILTIN_CUTOUT)
@@ -150,7 +153,7 @@ export default function ProductPlacer() {
     let cancelled = false;
     const key = activeModel.key;
     void import("@/lib/lamp3d")
-      .then((m) => m.createLampRenderer(activeModel.url, heightM, cameraPitch))
+      .then((m) => m.createLampRenderer(activeModel.url, heightM))
       .then((r) => {
         if (cancelled) {
           r.dispose();
@@ -170,7 +173,7 @@ export default function ProductPlacer() {
     return () => {
       cancelled = true;
     };
-  }, [activeModel.url, activeModel.builtin, activeModel.key, heightM, cameraPitch]);
+  }, [activeModel.url, activeModel.builtin, activeModel.key, heightM]);
 
   useEffect(
     () => () => {
@@ -179,6 +182,12 @@ export default function ProductPlacer() {
     },
     [],
   );
+
+  // Apply the estimated/manual camera pitch without reloading the model.
+  useEffect(() => {
+    if (!rendererReady) return;
+    rendererRef.current?.setPitch(cameraPitch);
+  }, [cameraPitch, rendererReady]);
 
   useEffect(() => {
     if (!use3D || !rendererReady) return;
@@ -197,7 +206,7 @@ export default function ProductPlacer() {
     return () => {
       cancelled = true;
     };
-  }, [use3D, rendererReady, yaw, rendererVersion]);
+  }, [use3D, rendererReady, yaw, rendererVersion, cameraPitch]);
 
   const computeGeom = useCallback(
     (W: number, H: number) => {
@@ -737,6 +746,26 @@ export default function ProductPlacer() {
                 />
               </label>
             )}
+            <label className="flex min-w-44 flex-1 items-center gap-2">
+              Tilt {Math.round(effectivePitchDeg)}°
+              <input
+                type="range"
+                min={-10}
+                max={40}
+                step={1}
+                value={Math.round(effectivePitchDeg)}
+                onChange={(e) => setTiltDeg(Number(e.target.value))}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
+            {tiltDeg !== null && (
+              <button
+                onClick={() => setTiltDeg(null)}
+                className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
+              >
+                Auto tilt
+              </button>
+            )}
             <button
               onClick={() => setFlip((f) => !f)}
               className={`rounded-full border px-4 py-1.5 text-xs transition ${
@@ -769,6 +798,7 @@ export default function ProductPlacer() {
                 setNudge(1);
                 setFlip(false);
                 setYaw(0);
+                setTiltDeg(null);
               }}
               className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
             >
