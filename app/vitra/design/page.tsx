@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function VitraDesignPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="vitra-theme flex min-h-screen flex-col">
       {/* Planner top bar (IKEA-style) */}
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <div className="flex items-center gap-3 text-sm">
