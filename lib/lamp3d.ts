@@ -143,9 +143,12 @@ export async function createLampRenderer(
   const halfH = Math.max(size.y / 2, 0.001);
   const fitH = halfH / Math.tan(vFov / 2);
   const fitW = halfW / Math.tan(vFov / 2) / aspect;
-  const dist = Math.max(fitH, fitW) * 1.06 + Math.max(size.x, size.z) / 2;
-  camera.position.set(center.x, center.y, center.z + dist);
-  camera.lookAt(center.x, center.y, center.z);
+  const dist = Math.max(fitH, fitW) * 1.12 + Math.max(size.x, size.z) / 2;
+  // Slightly above the object's center, looking down — matches a handheld room
+  // photo (standing height) so the base sits on the floor instead of leaning back.
+  const eyeY = center.y + size.y * 0.7;
+  camera.position.set(center.x, eyeY, center.z + dist);
+  camera.lookAt(center.x, center.y - size.y * 0.05, center.z);
   camera.updateProjectionMatrix();
 
   const tmp = document.createElement("canvas");
