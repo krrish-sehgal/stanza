@@ -36,7 +36,52 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-// Distance to the floor under a screen point, sampled over a small patch and
+// On a flat floor, disparity ≈ k·(row − horizonRow): it hits zero at the true
+// horizon. Fit that over the lower (floor) part of the image and extrapolate —
+// this finds eye level even when a wall hides the horizon (unlike the floor
+// mask's top edge, which is the wall base).
+function estimateHorizonFraction(scan: SceneScan): number | null {
+  const { width: dw, height: dh, disparity } = scan.depth;
+  const start = Math.floor(dh * 0.62);
+  const ys: number[] = [];
+  const ds: number[] = [];
+  for (let y = start; y < dh; y++) {
+    const vals: number[] = [];
+    for (let x = 0; x < dw; x += 2) vals.push(disparity[y * dw + x]);
+    if (!vals.length) continue;
+    vals.sort((a, b) => a - b);
+    const med = vals[Math.floor(vals.length * 0.5)];
+    if (med > 0.02) {
+      ys.push(y);
+      ds.push(med);
+    }
+  }
+  if (ys.length < 10) return null;
+  const n = ys.length;
+  let sumY = 0;
+  let sumD = 0;
+  let sumYY = 0;
+  let sumYD = 0;
+  for (let i = 0; i < n; i++) {
+    sumY += ys[i];
+    sumD += ds[i];
+    sumYY += ys[i] * ys[i];
+    sumYD += ys[i] * ds[i];
+  }
+  const denom = n * sumYY - sumY * sumY;
+  if (Math.abs(denom) < 1e-6) return null;
+  const a = (n * sumYD - sumY * sumD) / denom;
+  const b = (sumD - a * sumY) / n;
+  // Disparity must increase downward (a > 0); horizon is where it reaches 0.
+  if (!(a > 1e-6)) return null;
+  const yh = -b / a;
+  if (!Number.isFinite(yh)) return null;
+  const frac = yh / dh;
+  if (frac < 0.05 || frac > 0.95) return null;
+  return frac;
+}
+
+
 // biased to the nearest surface so a single bad pixel (wall/background at edges)
 // can't make the object collapse. Falls back to null when depth is unusable.
 function floorMetersAt(scan: SceneScan, x01: number, y01: number): number | null {
@@ -112,18 +157,26 @@ export default function ProductPlacer() {
 
   // Estimate the room photo's camera pitch from its horizon line (degrees).
   // A manual tilt override can replace it per photo.
+  // Prefer the horizon inferred from the floor's depth gradient; fall back to
+  // the depth service's estimator. A manual tilt override can replace it.
+  const horizonFrac = useMemo(() => {
+    if (!scan) return 0.5;
+    const est = estimateHorizonFraction(scan);
+    const f = est ?? scan.floor.horizonY;
+    if (!Number.isFinite(f) || f <= 0.02 || f >= 0.98) return 0.5;
+    return f;
+  }, [scan]);
+
   const autoPitchDeg = useMemo(() => {
-    if (!scan || !scan.floor || scan.floor.horizonY <= 0.02 || scan.floor.horizonY >= 0.98) {
-      return 9;
-    }
+    if (!scan) return 9;
     const W = scan.imageWidth || 1;
     const H = scan.imageHeight || 1;
     const f = focalPx(W);
-    const horizonPx = scan.floor.horizonY * H;
+    const horizonPx = horizonFrac * H;
     const cy = 0.5 * H;
     const raw = Math.atan2(cy - horizonPx, f);
     return Math.min(32, Math.max(0, (raw * 180) / Math.PI));
-  }, [scan]);
+  }, [scan, horizonFrac]);
   const effectivePitchDeg = tiltDeg ?? autoPitchDeg;
   const cameraPitch = (effectivePitchDeg * Math.PI) / 180;
 
@@ -809,7 +862,7 @@ export default function ProductPlacer() {
           {scan && scan.floor && (
             <p className="text-[11px] text-muted">
               Auto view: <span className="text-foreground">{Math.round(autoPitchDeg)}°</span> ·
-              horizon at {Math.round(scan.floor.horizonY * 100)}% of image height
+              horizon at {Math.round(horizonFrac * 100)}% of image height
               {tiltDeg !== null ? " · manual tilt on" : ""}
             </p>
           )}
