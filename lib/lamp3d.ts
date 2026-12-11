@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export type LampRenderer = {
   renderSprite: (yawDeg: number) => string;
@@ -90,9 +91,11 @@ export async function createLampRenderer(
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, RENDER_W / RENDER_H, 0.01, 20);
-  camera.position.set(0, 0.2, 0.8);
-  camera.lookAt(0, 0.16, 0);
+  const camera = new THREE.PerspectiveCamera(32, RENDER_W / RENDER_H, 0.01, 50);
+
+  // Neutral studio environment so PBR materials (fabric, metal) read correctly.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8073, 0.9));
   const key = new THREE.DirectionalLight(0xfff2dd, 2.2);
@@ -125,6 +128,24 @@ export async function createLampRenderer(
   const pivot = new THREE.Group();
   pivot.add(group);
   scene.add(pivot);
+
+  // Auto-frame the camera to the model's bounds (works for any size), using a
+  // horizontal radius that covers the widest yaw so rotation never clips.
+  const bbox = new THREE.Box3().setFromObject(group);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
+  const center = new THREE.Vector3();
+  bbox.getCenter(center);
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const aspect = RENDER_W / RENDER_H;
+  const halfW = Math.max(Math.hypot(size.x, size.z) / 2, 0.001);
+  const halfH = Math.max(size.y / 2, 0.001);
+  const fitH = halfH / Math.tan(vFov / 2);
+  const fitW = halfW / Math.tan(vFov / 2) / aspect;
+  const dist = Math.max(fitH, fitW) * 1.12 + Math.max(size.x, size.z) / 2;
+  camera.position.set(center.x, center.y, center.z + dist);
+  camera.lookAt(center.x, center.y, center.z);
+  camera.updateProjectionMatrix();
 
   const tmp = document.createElement("canvas");
   tmp.width = RENDER_W;

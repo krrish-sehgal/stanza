@@ -30,7 +30,7 @@ export const BUILTIN_MODELS: BuiltinModel[] = [
     url: "/products/bascule-lowback.glb",
     size: 0,
     builtin: true,
-    widthCm: 85,
+    widthCm: 90,
     heightCm: 76,
   },
 ];
