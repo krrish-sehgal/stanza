@@ -787,13 +787,13 @@ def remove_prompt(req: PromptRemoveReq):
         prompt = req.prompt.strip()
         if not prompt:
             raise HTTPException(status_code=400, detail="prompt is required")
-        # Gemini image editing is paid. Only use it when explicitly opted in;
-        # otherwise stay fully local (no credits spent).
-        use_gemini = os.environ.get("GEMINI_REMOVE", "").strip().lower() in (
-            "1",
-            "true",
-            "yes",
-            "on",
+        # Gemini first (best quality) with a free local fallback, so a Gemini
+        # error can never surface as a 502. Set GEMINI_REMOVE=0 to force local.
+        use_gemini = os.environ.get("GEMINI_REMOVE", "1").strip().lower() not in (
+            "0",
+            "false",
+            "no",
+            "off",
         )
         if use_gemini:
             try:
