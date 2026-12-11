@@ -19,7 +19,6 @@ import {
   productDims,
   type CatalogModel,
 } from "@/lib/catalog-client";
-import ModelCatalog from "@/components/model-catalog";
 
 const BUILTIN_CUTOUT = "/products/lamp.png";
 const NEAR_METERS = 1.4;
@@ -75,6 +74,7 @@ export default function ProductPlacer() {
   const [selectedKey, setSelectedKey] = useState<string>(BUILTIN_MODEL.key);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogConfigured, setCatalogConfigured] = useState(false);
+  const [query, setQuery] = useState("");
 
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [rendererVersion, setRendererVersion] = useState(0);
@@ -466,7 +466,85 @@ export default function ProductPlacer() {
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-3xl border border-line bg-panel">
+      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+        <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+          <div className="flex items-center gap-4 border-b border-line px-4 py-3 text-sm">
+            <span className="flex items-center gap-1.5 font-medium text-foreground">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+              </svg>
+              Add
+            </span>
+            <span className="text-muted">List</span>
+            <span className="text-muted">Favorites</span>
+          </div>
+          <div className="p-3">
+            <div className="flex items-center gap-2 rounded-full border border-line bg-panel-2 px-3 py-2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="text-muted">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search…"
+                className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
+              />
+            </div>
+          </div>
+          <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-3" style={{ maxHeight: "62vh" }}>
+            {models
+              .filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()))
+              .map((model) => {
+                const active = model.key === selectedKey;
+                return (
+                  <button
+                    key={model.key}
+                    onClick={() => {
+                      setSelectedKey(model.key);
+                      setEditNote(null);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${
+                      active ? "border-accent bg-accent-soft" : "border-transparent hover:bg-panel-2"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
+                        active ? "bg-accent text-background" : "bg-panel-2 text-accent"
+                      }`}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                        <path d="M12 3 3 8v8l9 5 9-5V8l-9-5Z" strokeLinejoin="round" />
+                        <path d="M3 8l9 5 9-5M12 13v8" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-foreground">{model.name}</span>
+                      <span className="block text-[11px] text-muted">
+                        {model.builtin ? "Built-in" : "Catalogue"}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] ${
+                        active ? "border-accent text-accent" : "border-line text-muted"
+                      }`}
+                    >
+                      {active ? "Added" : "Add"}
+                    </span>
+                  </button>
+                );
+              })}
+            {catalogLoading && <p className="px-1 pt-2 text-xs text-muted">Loading models…</p>}
+            {!catalogLoading && !catalogConfigured && (
+              <p className="px-1 pt-2 text-[11px] text-muted">
+                S3 not connected — showing the built-in model.
+              </p>
+            )}
+          </div>
+        </aside>
+
+        <section className="min-w-0 space-y-3">
+        <div className="relative overflow-hidden rounded-3xl border border-line bg-panel">
         <canvas
           ref={canvasRef}
           onPointerDown={onPointerDown}
@@ -592,17 +670,6 @@ export default function ProductPlacer() {
             {editNote && <p className="mt-2 text-xs text-accent">{editNote}</p>}
           </div>
 
-          <ModelCatalog
-            models={models}
-            selectedKey={selectedKey}
-            onSelect={(m) => {
-              setSelectedKey(m.key);
-              setEditNote(null);
-            }}
-            loading={catalogLoading}
-            configured={catalogConfigured}
-          />
-
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted">
             <label className="flex min-w-52 flex-1 items-center gap-2">
               {depthAvailable && depthAware ? "Size nudge" : "Size"}
@@ -710,6 +777,8 @@ export default function ProductPlacer() {
           </div>
         </>
       )}
+        </section>
+      </div>
     </div>
   );
 }

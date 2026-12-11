@@ -215,7 +215,7 @@ export default function AdminPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href="/"
+            href="/studio"
             className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
           >
             Open studio
