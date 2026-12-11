@@ -8,7 +8,6 @@ import {
   focalPx,
   removeByPrompt,
   rowOcclusionDisparity,
-  sampleDisparity,
   type SceneScan,
 } from "@/lib/vision-client";
 import type { LampRenderer } from "@/lib/lamp3d";
@@ -36,6 +35,30 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+// Distance to the floor under a screen point, sampled over a small patch and
+// biased to the nearest surface so a single bad pixel (wall/background at edges)
+// can't make the object collapse. Falls back to null when depth is unusable.
+function floorMetersAt(scan: SceneScan, x01: number, y01: number): number | null {
+  const near = scan.floor.nearDisparity;
+  if (near <= 0.01) return null;
+  const { width: dw, height: dh, disparity } = scan.depth;
+  const cx = Math.min(dw - 1, Math.max(0, Math.round(x01 * dw)));
+  const cy = Math.min(dh - 1, Math.max(0, Math.round(y01 * dh)));
+  const nx = Math.max(2, Math.round(dw * 0.08));
+  const ny = Math.max(1, Math.round(dh * 0.02));
+  const vals: number[] = [];
+  for (let y = Math.max(0, cy - ny); y <= Math.min(dh - 1, cy + ny); y++) {
+    for (let x = Math.max(0, cx - nx); x <= Math.min(dw - 1, cx + nx); x++) {
+      vals.push(disparity[y * dw + x]);
+    }
+  }
+  if (!vals.length) return null;
+  vals.sort((a, b) => a - b);
+  const disp = vals[Math.floor(vals.length * 0.7)];
+  if (disp <= 0.01) return null;
+  return depthMetersAt(near, disp);
+}
 
 export default function ProductPlacer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -171,13 +194,13 @@ export default function ProductPlacer() {
       let widthPx = width01 * W;
       let meters: number | null = null;
       if (depthAware && scan && scan.floor.nearDisparity > 0.01) {
-        const d = sampleDisparity(scan.depth, placement.x, placement.y);
-        if (d > 0.01) {
-          meters = depthMetersAt(scan.floor.nearDisparity, d);
+        const m = floorMetersAt(scan, placement.x, placement.y);
+        if (m !== null) {
+          meters = clamp(m, 0.6, 8);
           widthPx = (focalPx(W) * (dims.widthCm / 100)) / meters * nudge;
         }
       }
-      widthPx = clamp(widthPx, W * 0.03, W * 0.95);
+      widthPx = clamp(widthPx, W * 0.06, W * 0.72);
       const heightPx = widthPx / aspect;
       const cx = placement.x * W;
       const baseY = clamp(placement.y * H, heightPx, H);
