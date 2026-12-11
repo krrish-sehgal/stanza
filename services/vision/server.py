@@ -787,8 +787,8 @@ def remove_prompt(req: PromptRemoveReq):
         prompt = req.prompt.strip()
         if not prompt:
             raise HTTPException(status_code=400, detail="prompt is required")
-        # Gemini first (best quality) with a free local fallback, so a Gemini
-        # error can never surface as a 502. Set GEMINI_REMOVE=0 to force local.
+        # Gemini by default; its errors surface to the UI (no silent fallback).
+        # Set GEMINI_REMOVE=0 to use the free local path instead.
         use_gemini = os.environ.get("GEMINI_REMOVE", "1").strip().lower() not in (
             "0",
             "false",
@@ -796,10 +796,7 @@ def remove_prompt(req: PromptRemoveReq):
             "off",
         )
         if use_gemini:
-            try:
-                out = gemini_remove_prompt(image, prompt)
-            except Exception:
-                out = local_remove_prompt(image, prompt)
+            out = gemini_remove_prompt(image, prompt)
         else:
             out = local_remove_prompt(image, prompt)
         return {"jpeg": jpeg_data_url(cv2.cvtColor(np.array(out), cv2.COLOR_RGB2BGR))}
