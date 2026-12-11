@@ -7,6 +7,8 @@ import {
   getProduct,
 } from "@/lib/vitra-data";
 
+export const instant = false;
+
 export default async function VitraProductPage({
   params,
 }: {

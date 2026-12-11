@@ -102,7 +102,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
             ))}
           </div>
           <div className="mt-12 flex flex-col gap-2 border-t border-[#ececec] pt-6 text-[11px] text-[#9a9a9a] sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} {VITRA_BRAND}. Demo recreation for a product pitch.</p>
+            <p>© 2026 {VITRA_BRAND}. Demo recreation for a product pitch.</p>
             <p className="flex gap-4"><span>Privacy</span><span>Terms</span><span>Imprint</span></p>
           </div>
         </div>
