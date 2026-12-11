@@ -127,6 +127,8 @@ export default function ProductPlacer() {
   const [width01, setWidth01] = useState(0.16);
   const [nudge, setNudge] = useState(1);
   const [tiltDeg, setTiltDeg] = useState<number | null>(null);
+  const [lens, setLens] = useState<"normal" | "wide">("normal");
+  const lensScale = lens === "wide" ? 0.48 : 1;
   const [flip, setFlip] = useState(false);
   const [shadow, setShadow] = useState(true);
   const [hover, setHover] = useState(false);
@@ -171,12 +173,12 @@ export default function ProductPlacer() {
     if (!scan) return 9;
     const W = scan.imageWidth || 1;
     const H = scan.imageHeight || 1;
-    const f = focalPx(W);
+    const f = focalPx(W) * lensScale;
     const horizonPx = horizonFrac * H;
     const cy = 0.5 * H;
     const raw = Math.atan2(cy - horizonPx, f);
     return Math.min(32, Math.max(0, (raw * 180) / Math.PI));
-  }, [scan, horizonFrac]);
+  }, [scan, horizonFrac, lensScale]);
   const effectivePitchDeg = tiltDeg ?? autoPitchDeg;
   const cameraPitch = (effectivePitchDeg * Math.PI) / 180;
 
@@ -274,7 +276,7 @@ export default function ProductPlacer() {
         const m = floorMetersAt(scan, placement.x, placement.y);
         if (m !== null) {
           meters = clamp(m, 0.6, 8);
-          widthPx = (focalPx(W) * (dims.widthCm / 100)) / meters * nudge;
+          widthPx = (focalPx(W) * lensScale * (dims.widthCm / 100)) / meters * nudge;
         }
       }
       widthPx = clamp(widthPx, W * 0.06, W * 0.72);
@@ -283,7 +285,7 @@ export default function ProductPlacer() {
       const baseY = clamp(placement.y * H, heightPx, H);
       return { widthPx, heightPx, cx, baseY, meters, aspect };
     },
-    [placement, width01, nudge, depthAware, scan, use3D, spriteImg, dims.widthCm],
+    [placement, width01, nudge, depthAware, scan, use3D, spriteImg, dims.widthCm, lensScale],
   );
 
   const paint = useCallback(
@@ -820,6 +822,16 @@ export default function ProductPlacer() {
               </button>
             )}
             <button
+              onClick={() => setLens((l) => (l === "normal" ? "wide" : "normal"))}
+              className={`rounded-full border px-4 py-1.5 text-xs transition ${
+                lens === "wide"
+                  ? "border-accent text-accent"
+                  : "border-line text-muted hover:text-foreground"
+              }`}
+            >
+              Lens: {lens === "wide" ? "Ultra-wide" : "Normal"}
+            </button>
+            <button
               onClick={() => setFlip((f) => !f)}
               className={`rounded-full border px-4 py-1.5 text-xs transition ${
                 flip ? "border-accent text-accent" : "border-line text-muted hover:text-foreground"
@@ -852,6 +864,7 @@ export default function ProductPlacer() {
                 setFlip(false);
                 setYaw(0);
                 setTiltDeg(null);
+                setLens("normal");
               }}
               className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
             >
