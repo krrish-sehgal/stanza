@@ -62,6 +62,14 @@ export async function toScaledDataUrl(
 
 /** Normalize any picked/captured file to a browser-safe JPEG data URL. */
 export async function prepareImageFile(file: File, max = 1600): Promise<string> {
-  const blob = isHeic(file) ? await decodeHeic(file) : file;
-  return toScaledDataUrl(blob, max);
+  if (isHeic(file)) {
+    try {
+      const blob = await decodeHeic(file);
+      return await toScaledDataUrl(blob, max);
+    } catch {
+      // Some browsers (Safari) can decode HEIC natively — try the original.
+      return toScaledDataUrl(file, max);
+    }
+  }
+  return toScaledDataUrl(file, max);
 }
