@@ -9,8 +9,8 @@ export type LampRenderer = {
 };
 
 const LAMP_HEIGHT_M = 0.32;
-const RENDER_W = 640;
-const RENDER_H = 1024;
+const RENDER_W = 900;
+const RENDER_H = 1440;
 
 function proceduralLamp(): THREE.Group {
   const g = new THREE.Group();
@@ -143,7 +143,7 @@ export async function createLampRenderer(
   const halfH = Math.max(size.y / 2, 0.001);
   const fitH = halfH / Math.tan(vFov / 2);
   const fitW = halfW / Math.tan(vFov / 2) / aspect;
-  const dist = Math.max(fitH, fitW) * 1.12 + Math.max(size.x, size.z) / 2;
+  const dist = Math.max(fitH, fitW) * 1.06 + Math.max(size.x, size.z) / 2;
   camera.position.set(center.x, center.y, center.z + dist);
   camera.lookAt(center.x, center.y, center.z);
   camera.updateProjectionMatrix();
