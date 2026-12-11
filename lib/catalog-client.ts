@@ -4,22 +4,38 @@ export type CatalogModel = {
   url: string;
   size: number;
   builtin?: boolean;
+  widthCm?: number;
+  heightCm?: number;
 };
 
 export type BuiltinModel = CatalogModel & {
   widthCm: number;
   heightCm: number;
+  builtin: true;
 };
 
-export const BUILTIN_MODEL: BuiltinModel = {
-  key: "builtin:lamp",
-  name: "Ceramic Table Lamp",
-  url: "/products/lamp.glb",
-  size: 0,
-  builtin: true,
-  widthCm: 15,
-  heightCm: 32,
-};
+export const BUILTIN_MODELS: BuiltinModel[] = [
+  {
+    key: "builtin:lamp",
+    name: "Ceramic Table Lamp",
+    url: "/products/lamp.glb",
+    size: 0,
+    builtin: true,
+    widthCm: 15,
+    heightCm: 32,
+  },
+  {
+    key: "builtin:bascule",
+    name: "Bascule Lowback",
+    url: "/products/bascule-lowback.glb",
+    size: 0,
+    builtin: true,
+    widthCm: 85,
+    heightCm: 76,
+  },
+];
+
+export const BUILTIN_MODEL = BUILTIN_MODELS[0];
 
 function prettyName(fileName: string): string {
   const stripped = fileName
@@ -31,8 +47,8 @@ function prettyName(fileName: string): string {
 }
 
 export function productDims(model: CatalogModel): { widthCm: number; heightCm: number } {
-  if (model.builtin) {
-    return { widthCm: BUILTIN_MODEL.widthCm, heightCm: BUILTIN_MODEL.heightCm };
+  if (typeof model.widthCm === "number" && typeof model.heightCm === "number") {
+    return { widthCm: model.widthCm, heightCm: model.heightCm };
   }
   // Generic default for arbitrary catalogue models; the size nudge corrects it.
   return { widthCm: 55, heightCm: 80 };

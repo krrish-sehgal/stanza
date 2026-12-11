@@ -5,7 +5,6 @@ import { prepareImageFile } from "@/lib/image";
 import {
   analyzeScene,
   depthMetersAt,
-  depthToCanvas,
   focalPx,
   removeByPrompt,
   rowOcclusionDisparity,
@@ -15,6 +14,7 @@ import {
 import type { LampRenderer } from "@/lib/lamp3d";
 import {
   BUILTIN_MODEL,
+  BUILTIN_MODELS,
   fetchCatalog,
   productDims,
   type CatalogModel,
@@ -46,7 +46,6 @@ export default function ProductPlacer() {
 
   const [ready, setReady] = useState(0);
   const [hasImage, setHasImage] = useState(false);
-  const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [roomDataUrl, setRoomDataUrl] = useState<string | null>(null);
   const [past, setPast] = useState<HistoryEntry[]>([]);
@@ -63,22 +62,20 @@ export default function ProductPlacer() {
   const [shadow, setShadow] = useState(true);
   const [hover, setHover] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [placed, setPlaced] = useState(true);
 
   const [scan, setScan] = useState<SceneScan | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [depthAware, setDepthAware] = useState(true);
-  const [showDepth, setShowDepth] = useState(false);
-  const [placedMeters, setPlacedMeters] = useState<number | null>(null);
+  const depthAware = true;
 
-  const [models, setModels] = useState<CatalogModel[]>([BUILTIN_MODEL]);
-  const [selectedKey, setSelectedKey] = useState<string>(BUILTIN_MODEL.key);
+  const [models, setModels] = useState<CatalogModel[]>([...BUILTIN_MODELS]);
+  const [selectedKey, setSelectedKey] = useState<string>(BUILTIN_MODELS[0].key);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogConfigured, setCatalogConfigured] = useState(false);
   const [query, setQuery] = useState("");
 
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [rendererVersion, setRendererVersion] = useState(0);
-  const [usedModel, setUsedModel] = useState(false);
   const [use3D, setUse3D] = useState(true);
   const [yaw, setYaw] = useState(0);
   const [spriteImg, setSpriteImg] = useState<HTMLImageElement | null>(null);
@@ -103,7 +100,7 @@ export default function ProductPlacer() {
     void fetchCatalog().then(({ configured, models: list }) => {
       if (cancelled) return;
       setCatalogConfigured(configured);
-      setModels([BUILTIN_MODEL, ...list]);
+      setModels([...BUILTIN_MODELS, ...list]);
       setCatalogLoading(false);
     });
     return () => {
@@ -123,11 +120,10 @@ export default function ProductPlacer() {
         }
         rendererRef.current?.dispose();
         rendererRef.current = r;
-        setUsedModel(r.usedModel);
         setSpriteImg(null);
         setReadyKey(key);
         setRendererVersion((v) => v + 1);
-        if (!activeModel.builtin) setUse3D(true);
+        if (activeModel.key !== BUILTIN_MODEL.key) setUse3D(true);
         if (!activeModel.builtin && !r.usedModel) {
           setEditNote("Couldn't load that model — check the S3 CORS settings.");
         }
@@ -192,22 +188,17 @@ export default function ProductPlacer() {
 
   const paint = useCallback(
     (ctx: CanvasRenderingContext2D, W: number, H: number, showHandles: boolean) => {
+      if (!placed) return;
+
       const product =
-        use3D && spriteImg ? spriteImg : activeModel.builtin ? productRef.current : null;
-
-      if (showDepth && scan) {
-        const dImg = depthToCanvas(scan.depth);
-        ctx.save();
-        ctx.globalAlpha = 0.85;
-        ctx.drawImage(dImg, 0, 0, W, H);
-        ctx.restore();
-        return;
-      }
-
+        use3D && spriteImg
+          ? spriteImg
+          : activeModel.key === BUILTIN_MODEL.key
+            ? productRef.current
+            : null;
       if (!product) return;
 
       const { widthPx, heightPx, cx, baseY, meters } = computeGeom(W, H);
-      if (meters !== null) setPlacedMeters(Math.round(meters * 10) / 10);
 
       if (shadow) {
         const dist = meters ?? 1;
@@ -261,7 +252,7 @@ export default function ProductPlacer() {
         ctx.restore();
       }
     },
-    [computeGeom, flip, shadow, depthAware, scan, showDepth, placement.x, use3D, spriteImg, activeModel.builtin, dims.widthCm],
+    [computeGeom, flip, shadow, depthAware, scan, placement.x, use3D, spriteImg, activeModel.key, dims.widthCm, placed],
   );
 
   const draw = useCallback(() => {
@@ -314,12 +305,11 @@ export default function ProductPlacer() {
       const img = await loadImage(dataUrl);
       roomRef.current = img;
       setRoomDataUrl(dataUrl);
-      setFileName(file.name);
       setHasImage(true);
       setPast([]);
       setFuture([]);
       setScan(null);
-      setPlacedMeters(null);
+      setPlaced(true);
       setReady((v) => v + 1);
       setScanning(true);
       void analyzeScene(dataUrl)
@@ -456,7 +446,7 @@ export default function ProductPlacer() {
   };
 
   const depthAvailable = !!scan && scan.floor.nearDisparity > 0.01;
-  const spriteLoading = hasImage && use3D && !spriteImg && !activeModel.builtin;
+  const spriteLoading = hasImage && use3D && !spriteImg && activeModel.key !== BUILTIN_MODEL.key;
 
   return (
     <div className="w-full">
@@ -501,7 +491,12 @@ export default function ProductPlacer() {
                   <button
                     key={model.key}
                     onClick={() => {
-                      setSelectedKey(model.key);
+                      if (model.key === selectedKey) {
+                        setPlaced((p) => !p);
+                      } else {
+                        setSelectedKey(model.key);
+                        setPlaced(true);
+                      }
                       setEditNote(null);
                     }}
                     className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${
@@ -529,7 +524,7 @@ export default function ProductPlacer() {
                         active ? "border-accent text-accent" : "border-line text-muted"
                       }`}
                     >
-                      {active ? "Added" : "Add"}
+                      {active ? (placed ? "Remove" : "Add") : "Add"}
                     </span>
                   </button>
                 );
@@ -553,7 +548,7 @@ export default function ProductPlacer() {
           onPointerCancel={endDrag}
           onPointerLeave={() => setHover(false)}
           className={`mx-auto block h-auto max-h-[64vh] w-auto touch-none object-contain ${
-            hasImage && !showDepth
+            hasImage
               ? hover || dragging
                 ? "cursor-grabbing"
                 : "cursor-grab"
@@ -597,17 +592,12 @@ export default function ProductPlacer() {
                   onChange={(e) => void onUpload(e.target.files?.[0])}
                 />
               </label>
-              {depthAvailable && (
-                <button
-                  onClick={() => setShowDepth((s) => !s)}
-                  className="rounded-full border border-line bg-background/70 px-4 py-1.5 text-xs backdrop-blur transition hover:border-accent"
-                >
-                  {showDepth ? "Exit depth" : "Depth view"}
-                </button>
-              )}
-              <span className="rounded-full bg-accent-soft px-4 py-1.5 text-xs text-accent">
-                {depthAvailable && depthAware ? "Depth-aware" : "Manual"} · Free
-              </span>
+              <button
+                onClick={download}
+                className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-background transition hover:brightness-110"
+              >
+                Download
+              </button>
             </div>
 
             {scanning && (
@@ -726,19 +716,8 @@ export default function ProductPlacer() {
               Shadow
             </button>
             <button
-              onClick={() => setDepthAware((d) => !d)}
-              disabled={!depthAvailable}
-              className={`rounded-full border px-4 py-1.5 text-xs transition disabled:opacity-40 ${
-                depthAware && depthAvailable
-                  ? "border-accent text-accent"
-                  : "border-line text-muted hover:text-foreground"
-              }`}
-            >
-              Depth-aware
-            </button>
-            <button
               onClick={() => setUse3D((v) => !v)}
-              disabled={!rendererReady || !activeModel.builtin}
+              disabled={!rendererReady || activeModel.key !== BUILTIN_MODEL.key}
               className={`rounded-full border px-4 py-1.5 text-xs transition disabled:opacity-40 ${
                 use3D ? "border-accent text-accent" : "border-line text-muted hover:text-foreground"
               }`}
@@ -756,23 +735,6 @@ export default function ProductPlacer() {
               className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
             >
               Reset
-            </button>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-lg text-sm text-muted">
-              <span className="text-foreground">{activeModel.name}</span>
-              {" · "}
-              {activeModel.builtin ? "Built-in" : "From catalogue"}
-              {use3D && usedModel ? " · 3D" : ""}
-              {placedMeters !== null && depthAware ? ` · ~${placedMeters.toFixed(1)}m away` : ""}
-              {fileName ? ` · ${fileName}` : ""}
-            </p>
-            <button
-              onClick={download}
-              className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-background transition hover:brightness-110"
-            >
-              Download image
             </button>
           </div>
         </>
