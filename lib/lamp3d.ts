@@ -88,7 +88,7 @@ export async function createLampRenderer(
   renderer.setSize(RENDER_W, RENDER_H);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.92;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, RENDER_W / RENDER_H, 0.01, 50);
@@ -96,12 +96,13 @@ export async function createLampRenderer(
   // Neutral studio environment so PBR materials (fabric, metal) read correctly.
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.45;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8073, 0.9));
-  const key = new THREE.DirectionalLight(0xfff2dd, 2.2);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8073, 0.45));
+  const key = new THREE.DirectionalLight(0xfff2dd, 1.4);
   key.position.set(-0.5, 1.0, 0.7);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.6);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.35);
   rim.position.set(0.6, 0.5, -0.6);
   scene.add(rim);
 
@@ -116,7 +117,7 @@ export async function createLampRenderer(
         const m = o as THREE.Mesh;
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         for (const mat of mats) {
-          if (mat instanceof THREE.MeshStandardMaterial) mat.envMapIntensity = 0.6;
+          if (mat instanceof THREE.MeshStandardMaterial) mat.envMapIntensity = 0.5;
         }
       }
     });
