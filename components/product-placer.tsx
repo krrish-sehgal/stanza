@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { prepareImageFile } from "@/lib/image";
 import {
   analyzeScene,
@@ -109,6 +109,21 @@ export default function ProductPlacer() {
   const heightM = dims.heightCm / 100;
   const rendererReady = readyKey === activeModel.key;
 
+  // Estimate the room photo's camera pitch from its horizon line so the product
+  // is rendered from the same viewpoint (generic across photos).
+  const cameraPitch = useMemo(() => {
+    if (!scan || !scan.floor || scan.floor.horizonY <= 0.02 || scan.floor.horizonY >= 0.98) {
+      return 0.15;
+    }
+    const W = scan.imageWidth || 1;
+    const H = scan.imageHeight || 1;
+    const f = focalPx(W);
+    const horizonPx = scan.floor.horizonY * H;
+    const cy = 0.5 * H;
+    const raw = Math.atan2(cy - horizonPx, f);
+    return Math.min(0.55, Math.max(0, raw));
+  }, [scan]);
+
   useEffect(() => {
     void loadImage(BUILTIN_CUTOUT)
       .then((img) => {
@@ -135,7 +150,7 @@ export default function ProductPlacer() {
     let cancelled = false;
     const key = activeModel.key;
     void import("@/lib/lamp3d")
-      .then((m) => m.createLampRenderer(activeModel.url, heightM))
+      .then((m) => m.createLampRenderer(activeModel.url, heightM, cameraPitch))
       .then((r) => {
         if (cancelled) {
           r.dispose();
@@ -155,7 +170,7 @@ export default function ProductPlacer() {
     return () => {
       cancelled = true;
     };
-  }, [activeModel.url, activeModel.builtin, activeModel.key, heightM]);
+  }, [activeModel.url, activeModel.builtin, activeModel.key, heightM, cameraPitch]);
 
   useEffect(
     () => () => {

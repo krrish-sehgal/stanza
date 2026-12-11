@@ -78,6 +78,7 @@ function fitToSize(obj: THREE.Object3D, heightM: number): void {
 export async function createLampRenderer(
   glbUrl = "/products/lamp.glb",
   heightM = LAMP_HEIGHT_M,
+  cameraPitch = 0.15,
 ): Promise<LampRenderer> {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -144,11 +145,12 @@ export async function createLampRenderer(
   const fitH = halfH / Math.tan(vFov / 2);
   const fitW = halfW / Math.tan(vFov / 2) / aspect;
   const dist = Math.max(fitH, fitW) * 1.12 + Math.max(size.x, size.z) / 2;
-  // Slightly above the object's center, looking down — matches a handheld room
-  // photo (standing height) so the base sits on the floor instead of leaning back.
-  const eyeY = center.y + size.y * 0.7;
+  // Match the photo's camera pitch (from its horizon line). pitch = 0 is a
+  // level camera; higher = looking further down, exactly like a standing shot.
+  const pitch = Math.min(0.6, Math.max(0, cameraPitch));
+  const eyeY = center.y + dist * Math.tan(pitch);
   camera.position.set(center.x, eyeY, center.z + dist);
-  camera.lookAt(center.x, center.y - size.y * 0.05, center.z);
+  camera.lookAt(center.x, center.y, center.z);
   camera.updateProjectionMatrix();
 
   const tmp = document.createElement("canvas");
