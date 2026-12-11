@@ -805,6 +805,14 @@ export default function ProductPlacer() {
               Reset
             </button>
           </div>
+
+          {scan && scan.floor && (
+            <p className="text-[11px] text-muted">
+              Auto view: <span className="text-foreground">{Math.round(autoPitchDeg)}°</span> ·
+              horizon at {Math.round(scan.floor.horizonY * 100)}% of image height
+              {tiltDeg !== null ? " · manual tilt on" : ""}
+            </p>
+          )}
         </>
       )}
         </section>
