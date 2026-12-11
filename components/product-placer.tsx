@@ -115,6 +115,7 @@ export default function ProductPlacer() {
   const [ready, setReady] = useState(0);
   const [hasImage, setHasImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [roomDataUrl, setRoomDataUrl] = useState<string | null>(null);
   const [past, setPast] = useState<HistoryEntry[]>([]);
   const [future, setFuture] = useState<HistoryEntry[]>([]);
@@ -402,6 +403,7 @@ export default function ProductPlacer() {
     if (!file) return;
     setError(null);
     setEditNote(null);
+    setPreparing(true);
     try {
       const dataUrl = await prepareImageFile(file);
       const img = await loadImage(dataUrl);
@@ -413,12 +415,15 @@ export default function ProductPlacer() {
       setScan(null);
       setPlaced(true);
       setReady((v) => v + 1);
+      setPreparing(false);
       setScanning(true);
       void analyzeScene(dataUrl)
         .then((s) => setScan(s))
         .catch(() => null)
         .finally(() => setScanning(false));
     } catch (err) {
+      console.error("Room photo upload failed:", err);
+      setPreparing(false);
       setError(
         err instanceof Error ? err.message : "Couldn't open that image. Try a JPG or PNG.",
       );
@@ -551,7 +556,14 @@ export default function ProductPlacer() {
   const spriteLoading = hasImage && use3D && !spriteImg && activeModel.key !== BUILTIN_MODEL.key;
 
   return (
-    <div className="w-full">
+    <div
+      className="w-full"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (!hasImage) void onUpload(e.dataTransfer.files?.[0]);
+      }}
+    >
       {error && (
         <div className="mb-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
@@ -660,7 +672,16 @@ export default function ProductPlacer() {
         />
 
         {!hasImage && (
-          <label className="flex min-h-[46vh] cursor-pointer flex-col items-center justify-center gap-3 p-10 text-center">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              void onUpload(e.dataTransfer.files?.[0]);
+            }}
+            className="flex min-h-[46vh] cursor-pointer flex-col items-center justify-center gap-3 p-10 text-center"
+          >
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -670,8 +691,7 @@ export default function ProductPlacer() {
             </span>
             <span className="font-display text-lg">Drop in your room photo</span>
             <span className="max-w-sm text-sm text-muted">
-              Upload a desk, shelf or floor shot. Remove clutter with a prompt, then
-              drop any 3D model into the space.
+              Click to choose, or drag a photo here. JPG, PNG or HEIC.
             </span>
             <input
               type="file"
@@ -680,6 +700,14 @@ export default function ProductPlacer() {
               onChange={(e) => void onUpload(e.target.files?.[0])}
             />
           </label>
+        )}
+
+        {preparing && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-panel/80 backdrop-blur-sm">
+            <span className="rounded-full bg-panel px-5 py-2 text-sm text-muted">
+              Preparing photo…
+            </span>
+          </div>
         )}
 
         {hasImage && (
