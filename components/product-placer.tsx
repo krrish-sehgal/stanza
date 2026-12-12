@@ -130,6 +130,7 @@ export default function ProductPlacer() {
   const [tiltDeg, setTiltDeg] = useState<number | null>(null);
   const [lens, setLens] = useState<"normal" | "wide">("normal");
   const lensScale = lens === "wide" ? 0.48 : 1;
+  const [eyeHeight, setEyeHeight] = useState(1.4);
   const [flip, setFlip] = useState(false);
   const [shadow, setShadow] = useState(true);
   const [hover, setHover] = useState(false);
@@ -274,10 +275,20 @@ export default function ProductPlacer() {
       let widthPx = width01 * W;
       let meters: number | null = null;
       if (depthAware && scan && scan.floor.nearDisparity > 0.01) {
-        const m = floorMetersAt(scan, placement.x, placement.y);
-        if (m !== null) {
-          meters = clamp(m, 0.6, 8);
-          widthPx = (focalPx(W) * lensScale * (dims.widthCm / 100)) / meters * nudge;
+        const realW = dims.widthCm / 100;
+        const dy = placement.y * H - horizonFrac * H; // pixels below the horizon
+        if (dy > 2) {
+          // Floor-plane model: apparent size follows the ground plane geometry
+          // (how far the base sits below the horizon) and the camera height —
+          // smooth and "wall-aware", not a noisy single-pixel depth read.
+          meters = clamp((eyeHeight * focalPx(W) * lensScale) / dy, 0.5, 12);
+          widthPx = ((realW * dy) / eyeHeight) * nudge;
+        } else {
+          const m = floorMetersAt(scan, placement.x, placement.y);
+          if (m !== null) {
+            meters = clamp(m, 0.6, 8);
+            widthPx = (focalPx(W) * lensScale * realW) / meters * nudge;
+          }
         }
       }
       widthPx = clamp(widthPx, W * 0.06, W * 0.72);
@@ -286,7 +297,7 @@ export default function ProductPlacer() {
       const baseY = clamp(placement.y * H, heightPx, H);
       return { widthPx, heightPx, cx, baseY, meters, aspect };
     },
-    [placement, width01, nudge, depthAware, scan, use3D, spriteImg, dims.widthCm, lensScale],
+    [placement, width01, nudge, depthAware, scan, use3D, spriteImg, dims.widthCm, lensScale, horizonFrac, eyeHeight],
   );
 
   const paint = useCallback(
@@ -815,6 +826,18 @@ export default function ProductPlacer() {
                 />
               )}
             </label>
+            <label className="flex min-w-44 flex-1 items-center gap-2">
+              Eye height {eyeHeight.toFixed(2)}m
+              <input
+                type="range"
+                min={0.8}
+                max={2}
+                step={0.05}
+                value={eyeHeight}
+                onChange={(e) => setEyeHeight(Number(e.target.value))}
+                className="w-full accent-[var(--accent)]"
+              />
+            </label>
             {use3D && (
               <label className="flex min-w-40 flex-1 items-center gap-2">
                 Rotate
@@ -893,6 +916,7 @@ export default function ProductPlacer() {
                 setYaw(0);
                 setTiltDeg(null);
                 setLens("normal");
+                setEyeHeight(1.4);
               }}
               className="rounded-full border border-line px-4 py-1.5 text-xs text-muted transition hover:text-foreground"
             >
