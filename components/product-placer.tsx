@@ -7,7 +7,6 @@ import {
   depthMetersAt,
   focalPx,
   removeByPrompt,
-  rowOcclusionDisparity,
   type SceneScan,
 } from "@/lib/vision-client";
 import type { LampRenderer } from "@/lib/lamp3d";
@@ -20,7 +19,6 @@ import {
 } from "@/lib/catalog-client";
 
 const BUILTIN_CUTOUT = "/products/lamp.png";
-const NEAR_METERS = 1.4;
 
 type Placement = { x: number; y: number };
 type HistoryEntry = { image: string; scan: SceneScan | null };
@@ -335,20 +333,6 @@ export default function ProductPlacer() {
         octx.scale(-1, 1);
       }
       octx.drawImage(product, 0, 0, off.width, off.height);
-
-      if (depthAware && scan && meters !== null && scan.floor.nearDisparity > 0.01) {
-        const near = scan.floor.nearDisparity;
-        const w01 = widthPx / W;
-        const rowStep = 2;
-        for (let ry = 0; ry < off.height; ry += rowStep) {
-          const t = (off.height - ry) / off.height;
-          const rowY01 = (baseY - t * heightPx) / H;
-          const rowDepthM = meters + t * (dims.widthCm / 100) * 0.8;
-          const dProd = (near * NEAR_METERS) / Math.max(rowDepthM, 1e-3);
-          const sceneD = rowOcclusionDisparity(scan.depth, placement.x, w01, rowY01);
-          if (sceneD > dProd * 1.12) octx.clearRect(0, ry, off.width, rowStep);
-        }
-      }
 
       ctx.drawImage(off, cx - off.width / 2, baseY - off.height, off.width, off.height);
 
