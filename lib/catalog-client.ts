@@ -14,25 +14,39 @@ export type BuiltinModel = CatalogModel & {
   builtin: true;
 };
 
+function builtin(
+  key: string,
+  name: string,
+  file: string,
+  widthCm: number,
+  heightCm: number,
+): BuiltinModel {
+  return { key, name, url: `/products/${file}`, size: 0, builtin: true, widthCm, heightCm };
+}
+
 export const BUILTIN_MODELS: BuiltinModel[] = [
-  {
-    key: "builtin:lamp",
-    name: "Ceramic Table Lamp",
-    url: "/products/lamp.glb",
-    size: 0,
-    builtin: true,
-    widthCm: 15,
-    heightCm: 32,
-  },
-  {
-    key: "builtin:bascule",
-    name: "Bascule Lowback",
-    url: "/products/bascule-lowback.glb",
-    size: 0,
-    builtin: true,
-    widthCm: 90,
-    heightCm: 76,
-  },
+  builtin("builtin:lamp", "Ceramic Table Lamp", "lamp.glb", 15, 32),
+  builtin("builtin:bascule", "Bascule Lowback", "bascule-lowback.glb", 90, 76),
+  builtin("builtin:grand-repos", "Grand Repos", "grand-repos.glb", 74, 110),
+  builtin("builtin:mikado-armchair", "Mikado Armchair", "mikado-armchair.glb", 59, 81),
+  builtin("builtin:courier", "Courier", "courier.glb", 120, 90),
+  builtin("builtin:slow-chair", "Slow Chair", "slow-chair.glb", 95, 89),
+  builtin("builtin:abalon-sofa", "Abalon Sofa", "abalon-sofa.glb", 220, 108),
+  builtin("builtin:acx-soft", "ACX Soft", "acx-soft.glb", 59, 104),
+  builtin("builtin:abalon-table", "Abalon Table", "abalon-table.glb", 90, 34),
+  builtin("builtin:mynt-soft", "Mynt Soft", "mynt-soft.glb", 69.5, 84.5),
+  builtin("builtin:scout-meet", "Scout Meet", "scout-meet.glb", 200, 74),
+  builtin("builtin:scout-work", "Scout Work", "scout-work.glb", 137, 130),
+  builtin("builtin:acx-pad", "ACX Pad", "acx-pad.glb", 59, 111),
+  builtin("builtin:reset-platform", "Reset Platform", "reset-platform.glb", 75, 31.5),
+  builtin("builtin:repos", "Repos", "repos.glb", 74, 112),
+  builtin("builtin:ea108", "Aluminium Chair EA 108", "ea108.glb", 58, 83),
+  builtin("builtin:ea222", "Soft Pad Chair EA 222", "ea222.glb", 65, 100.5),
+  builtin("builtin:ea124", "Aluminium Chair EA 124", "ea124.glb", 65, 98.5),
+  builtin("builtin:organic-highback", "Organic Highback", "organic-highback.glb", 85, 107),
+  builtin("builtin:nelson-bench", "Nelson Bench 1220", "nelson-bench-1220.glb", 122, 35.3),
+  builtin("builtin:efc-dsw", "Eames DSW", "efc-dsw.glb", 46.5, 83),
+  builtin("builtin:tyde-desk", "Tyde 2 Home Desk", "tyde-2-home-desk.glb", 120, 74),
 ];
 
 export const BUILTIN_MODEL = BUILTIN_MODELS[0];

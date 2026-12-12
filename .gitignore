@@ -44,3 +44,6 @@ next-env.d.ts
 # model weights + python artifacts
 services/vision/weights/
 services/vision/__pycache__/
+
+# Heavy local 3D models (kept out of git; upload to S3 for persistence)
+public/products/*.glb
