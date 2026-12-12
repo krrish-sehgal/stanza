@@ -350,7 +350,7 @@ export default function ProductPlacer() {
         ctx.restore();
       }
     },
-    [computeGeom, flip, shadow, depthAware, scan, placement.x, use3D, spriteImg, activeModel.key, dims.widthCm, placed],
+    [computeGeom, flip, shadow, use3D, spriteImg, activeModel.key, placed],
   );
 
   const draw = useCallback(() => {
