@@ -14,6 +14,10 @@ export type BuiltinModel = CatalogModel & {
   builtin: true;
 };
 
+// Built-in product models are served from S3 (public-read) so the app deploys
+// without shipping ~165 MB of GLBs in the repo.
+const S3_PRODUCTS = "https://stanza-models-301375147921.s3.ap-south-1.amazonaws.com/products";
+
 function builtin(
   key: string,
   name: string,
@@ -21,7 +25,15 @@ function builtin(
   widthCm: number,
   heightCm: number,
 ): BuiltinModel {
-  return { key, name, url: `/products/${file}`, size: 0, builtin: true, widthCm, heightCm };
+  return {
+    key,
+    name,
+    url: `${S3_PRODUCTS}/${file}`,
+    size: 0,
+    builtin: true,
+    widthCm,
+    heightCm,
+  };
 }
 
 export const BUILTIN_MODELS: BuiltinModel[] = [
