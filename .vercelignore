@@ -1,0 +1,12 @@
+# ML weights + python artifacts (not part of the web app)
+services/vision/weights/
+services/vision/__pycache__/
+*.pem
+
+# Large GLBs are served from S3, not bundled in the deploy
+public/products/*.glb
+
+# Local build/cache
+.next/
+.vercel/
+node_modules/
